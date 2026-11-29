@@ -39,4 +39,22 @@ class RouterTest {
 
         assertNull(Router.shortestPath(g, a, b));
     }
+    @Test
+    void astarGivesSameResultAsDijkstra() {
+        Graph g = new Graph();
+        int a = g.nodeIndex(1, 0.00, 0.00);
+        int b = g.nodeIndex(2, 0.00, 0.01);
+        int c = g.nodeIndex(3, 0.00, 0.02);
+        int d = g.nodeIndex(4, 0.05, 0.01);
+        g.addRoad(a, b);
+        g.addRoad(b, c);
+        g.addRoad(a, d);
+        g.addRoad(d, c);
+
+        Router.Route dijkstra = Router.shortestPath(g, a, c);
+        Router.Route astar = Router.astar(g, a, c);
+
+        assertEquals(dijkstra.nodes(), astar.nodes());
+        assertEquals(dijkstra.meters(), astar.meters(), 0.001);
+    }
 }
