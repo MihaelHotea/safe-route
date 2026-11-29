@@ -1,0 +1,42 @@
+package com.Mihael.saferoute;
+
+import com.Mihael.saferoute.Graph;
+import com.Mihael.saferoute.Router;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class RouterTest {
+
+    @Test
+    void picksTheShorterPath() {
+        Graph g = new Graph();
+        int a = g.nodeIndex(1, 0.00, 0.00);
+        int b = g.nodeIndex(2, 0.00, 0.01);
+        int c = g.nodeIndex(3, 0.00, 0.02);
+        int d = g.nodeIndex(4, 0.05, 0.01);
+        g.addRoad(a, b);
+        g.addRoad(b, c);
+        g.addRoad(a, d);
+        g.addRoad(d, c);
+
+        Router.Route route = Router.shortestPath(g, a, c);
+
+        assertNotNull(route);
+        assertEquals(List.of(a, b, c), route.nodes());
+        assertEquals(2224, route.meters(), 5);
+    }
+
+    @Test
+    void returnsNullWhenNotConnected() {
+        Graph g = new Graph();
+        int a = g.nodeIndex(1, 0.0, 0.0);
+        int b = g.nodeIndex(2, 1.0, 1.0);
+
+        assertNull(Router.shortestPath(g, a, b));
+    }
+}
