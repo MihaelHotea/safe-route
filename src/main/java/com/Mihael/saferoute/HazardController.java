@@ -1,4 +1,55 @@
 package com.Mihael.saferoute;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.Set;
+@RestController
+@CrossOrigin(origins ="http://localhost:3000")
 public class HazardController {
+    private static final Set<String> TYPES=Set.of("pothole", "blocked_lane", "construction", "dangerous_crossing", "broken_glass", "other");
+    public record HazardRequest(Double lat,Double lon,String type,String description)
+    {
+
+    }
+    private final HazardRepository repository;
+    public HazardController(HazardRepository repository)
+    {
+        this.repository=repository;
+    }
+    @GetMapping("/api/hazards")
+    public List<HazardRepository.Hazard> list()
+    {
+        return repository.findActive();
+    }
+    @PostMapping("/api/hazards")
+    @ResponseStatus(HttpStatus.CREATED)
+    public HazardRepository.Hazard create(@RequestBody HazardRequest request)
+    {
+        if(request.lat() == null || request.lon()==null || request.lat() < -90 || request.lat() > 90
+        || request.lon()<-180 || request.lon() > 180)
+        {
+            throw bad("lat and lon are required and must be valid coordinates");
+        }
+        if(request.type()==null || !TYPES.contains(request.type())){
+            throw bad("type must be one of " + TYPES);
+        }
+        String description=request.description() ==null ? null :request.description().trim();
+        if(description!=null && description.length()>300)
+        {
+            throw bad("description is too long (max 300 characters)");
+        }
+        if(description !=null && description.isEmpty())
+            description=null;
+        return repository.create(request.type(),description,request.lat(),request.lon(),30);
+    }
+    private static ResponseStatusException bad(String message){
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST,message);
+    }
 }

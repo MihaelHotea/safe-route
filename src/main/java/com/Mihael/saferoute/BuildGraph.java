@@ -11,6 +11,9 @@ public class BuildGraph {
         long ms=System.currentTimeMillis() - start;
         System.out.println("nodes: " + graph.nodeCount());
         System.out.println("directed edges: " + graph.edgeCount());
+        Graph.ComponentInfo parts = graph.components();
+        System.out.println("connected parts: " + parts.count()
+                + ", largest has " + parts.largest() + " of " + parts.total() + " nodes");
         System.out.println("loaded in "+ms + " ms");
     }
 }

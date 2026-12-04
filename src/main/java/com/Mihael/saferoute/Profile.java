@@ -1,4 +1,6 @@
 package com.Mihael.saferoute;
 
-public class Profile {
+public enum Profile {
+    FASTEST,
+    SAFEST
 }

@@ -15,6 +15,8 @@ public class OsmLoader {
             "cycleway","path","track","living_street","residential",
             "service","unclassified","tertiary","tertiary_link","secondary",
             "secondary_link","primary","primary_link");
+    private static final Set<String> SKIP_SERVICE = Set.of(
+            "parking_aisle", "driveway", "drive-through", "emergency_access");
 
     public static Graph load(String file) throws Exception{
         Graph graph=new Graph();
@@ -56,39 +58,52 @@ public class OsmLoader {
                 else if(event == XMLStreamConstants.END_ELEMENT && xml.getLocalName().equals("way"))
                 {
                     inWay=false;
-                    if(tags.containsKey("highway") && isRideable(tags)){
-                        addWay(graph,nodes,wayNodes);
+                    if (tags.containsKey("highway") && isRideable(tags)) {
+                        addWay(graph, nodes, wayNodes, RoadScorer.penalty(tags),OneWay.direction(tags));
                     }
                 }
             }
         }
+        graph.markLargestComponent();
         return graph;
     }
-    private static void addWay(Graph graph,Map<Long,double[]> nodes,List<Long> wayNodes)
-    {
-        for(int i=0;i<wayNodes.size()-1;i++)
-        {
-            double[] from=nodes.get(wayNodes.get(i));
-            double[] to=nodes.get(wayNodes.get(i+1));
-            if(from == null || to == null)
-                continue;
-            int a=graph.nodeIndex(wayNodes.get(i),from[0],from[1]);
-            int b=graph.nodeIndex(wayNodes.get(i+1),to[0],to[1]);
-            graph.addRoad(a,b);
 
+    private static void addWay(Graph graph, Map<Long, double[]> nodes, List<Long> wayNodes, double penalty,
+                               OneWay.Direction direction) {
+        for (int i = 0; i < wayNodes.size() - 1; i++) {
+            double[] from = nodes.get(wayNodes.get(i));
+            double[] to = nodes.get(wayNodes.get(i + 1));
+            if (from == null || to == null) {
+                continue;
+            }
+            int a = graph.nodeIndex(wayNodes.get(i), from[0], from[1]);
+            int b = graph.nodeIndex(wayNodes.get(i + 1), to[0], to[1]);
+            switch (direction) {
+                case BOTH -> graph.addRoad(a, b, penalty);
+                case FORWARD -> graph.addDirectedRoad(a, b, penalty);
+                case BACKWARD -> graph.addDirectedRoad(b, a, penalty);
+            }
         }
     }
 
-    private static boolean isRideable(Map<String,String> tags)
-    {
-        String type=tags.get("highway");
-        String bicycle=tags.getOrDefault("bicycle","");
-        if(bicycle.equals("no"))
-        {
+    public static boolean isRideable(Map<String, String> tags) {
+        String type = tags.get("highway");
+        String bicycle = tags.getOrDefault("bicycle", "");
+        if (bicycle.equals("no")) {
             return false;
         }
-        if(type.equals("footway") || type.equals("pedestrian"))
-            return bicycle.equals("yes") || bicycle.equals("designated");
+        boolean bikeAllowed = bicycle.equals("yes") || bicycle.equals("designated");
+
+        String access = tags.getOrDefault("access", "");
+        if ((access.equals("private") || access.equals("no")) && !bikeAllowed) {
+            return false;
+        }
+        if (type.equals("service") && SKIP_SERVICE.contains(tags.getOrDefault("service", ""))) {
+            return false;
+        }
+        if (type.equals("footway") || type.equals("pedestrian")) {
+            return bikeAllowed;
+        }
         return RIDEABLE.contains(type);
     }
 }

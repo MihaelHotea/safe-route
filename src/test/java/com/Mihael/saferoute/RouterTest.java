@@ -57,4 +57,31 @@ class RouterTest {
         assertEquals(dijkstra.nodes(), astar.nodes());
         assertEquals(dijkstra.meters(), astar.meters(), 0.001);
     }
+
+    @Test
+    void respectsOneWayStreets() {
+        Graph g = new Graph();
+        int a = g.nodeIndex(1, 0.0, 0.00);
+        int b = g.nodeIndex(2, 0.0, 0.01);
+        int c = g.nodeIndex(3, 0.01, 0.005);
+        g.addDirectedRoad(a, b, 1.0);
+        g.addRoad(b, c);
+        g.addRoad(c, a);
+
+        assertEquals(List.of(a, b), Router.astar(g, a, b).nodes());
+        assertEquals(List.of(b, c, a), Router.astar(g, b, a).nodes());
+    }
+    @Test
+    void safestPrefersQuietRoadEvenIfLonger() {
+        Graph g = new Graph();
+        int a = g.nodeIndex(1, 0.0, 0.00);
+        int b = g.nodeIndex(2, 0.01, 0.01);
+        int c = g.nodeIndex(3, 0.0, 0.02);
+        g.addRoad(a, c, 3.5);
+        g.addRoad(a, b, 1.0);
+        g.addRoad(b, c, 1.0);
+
+        assertEquals(List.of(a, c), Router.astar(g, a, c, Profile.FASTEST).nodes());
+        assertEquals(List.of(a, b, c), Router.astar(g, a, c, Profile.SAFEST).nodes());
+    }
 }
