@@ -19,9 +19,11 @@ public class HazardController {
 
     }
     private final HazardRepository repository;
-    public HazardController(HazardRepository repository)
-    {
-        this.repository=repository;
+    private final HazardRefresher refresher;
+
+    public HazardController(HazardRepository repository, HazardRefresher refresher) {
+        this.repository = repository;
+        this.refresher = refresher;
     }
     @GetMapping("/api/hazards")
     public List<HazardRepository.Hazard> list()
@@ -47,7 +49,10 @@ public class HazardController {
         }
         if(description !=null && description.isEmpty())
             description=null;
-        return repository.create(request.type(),description,request.lat(),request.lon(),30);
+        HazardRepository.Hazard saved =
+                repository.create(request.type(), description, request.lat(), request.lon(), 30);
+        refresher.refresh();
+        return saved;
     }
     private static ResponseStatusException bad(String message){
         return new ResponseStatusException(HttpStatus.BAD_REQUEST,message);

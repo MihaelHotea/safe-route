@@ -84,4 +84,21 @@ class RouterTest {
         assertEquals(List.of(a, c), Router.astar(g, a, c, Profile.FASTEST).nodes());
         assertEquals(List.of(a, b, c), Router.astar(g, a, c, Profile.SAFEST).nodes());
     }
+    @Test
+    void hazardCostSteersTheSafestRouteAway() {
+        Graph g = new Graph();
+        int a = g.nodeIndex(1, 0.0, 0.00);
+        int b = g.nodeIndex(2, 0.0, 0.01);
+        int c = g.nodeIndex(3, 0.0, 0.02);
+        int d = g.nodeIndex(4, 0.01, 0.01);
+        g.addRoad(a, b);
+        g.addRoad(b, c);
+        g.addRoad(a, d);
+        g.addRoad(d, c);
+        double[] hazards = new double[g.nodeCount()];
+        hazards[b] = 5000;
+
+        assertEquals(List.of(a, b, c), Router.astar(g, a, c, Profile.SAFEST).nodes());
+        assertEquals(List.of(a, d, c), Router.astar(g, a, c, Profile.SAFEST, hazards).nodes());
+    }
 }

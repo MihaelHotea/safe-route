@@ -1,4 +1,5 @@
 package com.Mihael.saferoute;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,18 +15,23 @@ public class Router {
     }
 
     public static Route shortestPath(Graph graph, int source, int target) {
-        return search(graph, source, target, Profile.FASTEST, false);
+        return search(graph, source, target, Profile.FASTEST, false, null);
     }
 
     public static Route astar(Graph graph, int source, int target) {
-        return search(graph, source, target, Profile.FASTEST, true);
+        return search(graph, source, target, Profile.FASTEST, true, null);
     }
 
     public static Route astar(Graph graph, int source, int target, Profile profile) {
-        return search(graph, source, target, profile, true);
+        return search(graph, source, target, profile, true, null);
     }
 
-    private static Route search(Graph graph, int source, int target, Profile profile, boolean useHeuristic) {
+    public static Route astar(Graph graph, int source, int target, Profile profile, double[] nodeCost) {
+        return search(graph, source, target, profile, true, nodeCost);
+    }
+
+    private static Route search(Graph graph, int source, int target, Profile profile, boolean useHeuristic,
+                                double[] nodeCost) {
         int n = graph.nodeCount();
         double[] dist = new double[n];
         double[] length = new double[n];
@@ -49,6 +55,9 @@ public class Router {
             }
             for (Edge edge : graph.edgesFrom(current.node())) {
                 double weight = profile == Profile.SAFEST ? edge.safeMeters() : edge.meters();
+                if (nodeCost != null) {
+                    weight += nodeCost[edge.to()];
+                }
                 double candidate = current.dist() + weight;
                 if (candidate < dist[edge.to()]) {
                     dist[edge.to()] = candidate;
