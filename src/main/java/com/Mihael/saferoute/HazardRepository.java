@@ -19,13 +19,12 @@ public class HazardRepository {
     {
         this.jdbc=jdbc;
     }
-    public Hazard create(String type,String description,double lat,double lon,int daysValid)
-    {
+    public Hazard create(String type, String description, double lat, double lon, int daysValid, long userId) {
         return jdbc.queryForObject(
-                "INSERT INTO hazards (type, description, location, expires_at) "
-                        + "VALUES (?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), now() + (? * interval '1 day')) "
+                "INSERT INTO hazards (type, description, location, expires_at, user_id) "
+                        + "VALUES (?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), now() + (? * interval '1 day'), ?) "
                         + "RETURNING " + COLUMNS,
-                this::map, type, description, lon, lat, daysValid);
+                this::map, type, description, lon, lat, daysValid, userId);
     }
     public List<Hazard> findActive()
     {
