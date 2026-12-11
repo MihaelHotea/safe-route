@@ -3,87 +3,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CircleMarker, LatLngTuple, LeafletMouseEvent, Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-
-const API = 'http://localhost:8080';
-
-const HAZARD_TYPES: Record<string, string> = {
-  pothole: 'Pothole',
-  blocked_lane: 'Blocked lane',
-  construction: 'Construction',
-  dangerous_crossing: 'Dangerous crossing',
-  broken_glass: 'Broken glass',
-  other: 'Other',
-};
-
-type Point = { lat: number; lng: number };
-
-type RouteResult = {
-  profile: string;
-  meters: number;
-  cost: number;
-  settled: number;
-  hazardsPassed: number;
-  coordinates: [number, number][];
-};
-
-type Hazard = {
-  id: number;
-  type: string;
-  description: string | null;
-  lat: number;
-  lon: number;
-  createdAt: string;
-  expiresAt: string;
-};
+import AuthForm from '@/components/AuthForm';
+import { clearAuth, getAuth, saveAuth, useAuth } from '@/lib/authStore';
+import {
+  type Auth,
+  type Hazard,
+  type Point,
+  HAZARD_TYPES,
+  UnauthorizedError,
+  fetchHazards,
+  fetchRoute,
+  postHazard,
+} from '@/lib/api';
 
 type Stats = { fastest: number; safest: number; fastestHazards: number; safestHazards: number };
-
-async function readError(response: Response, fallback: string): Promise<string> {
-  try {
-    const body = await response.json();
-    if (body.message) {
-      return body.message;
-    }
-  } catch {
-    // keep the fallback message
-  }
-  return fallback;
-}
-
-async function fetchRoute(from: Point, to: Point, profile: 'fastest' | 'safest'): Promise<RouteResult> {
-  const params = new URLSearchParams({
-    fromLat: String(from.lat),
-    fromLon: String(from.lng),
-    toLat: String(to.lat),
-    toLon: String(to.lng),
-    profile,
-  });
-  const response = await fetch(`${API}/api/route?${params}`);
-  if (!response.ok) {
-    throw new Error(await readError(response, 'Could not find a route'));
-  }
-  return response.json();
-}
-
-async function fetchHazards(): Promise<Hazard[]> {
-  const response = await fetch(`${API}/api/hazards`);
-  if (!response.ok) {
-    throw new Error('Could not load hazards');
-  }
-  return response.json();
-}
-
-async function postHazard(body: { lat: number; lon: number; type: string; description: string }): Promise<Hazard> {
-  const response = await fetch(`${API}/api/hazards`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new Error(await readError(response, 'Could not save the report'));
-  }
-  return response.json();
-}
 
 function toLatLngs(coordinates: [number, number][]): LatLngTuple[] {
   return coordinates.map(([lon, lat]) => [lat, lon] as LatLngTuple);
@@ -110,8 +43,25 @@ export default function RouteMap() {
   const [reporting, setReporting] = useState(false);
   const [hazardType, setHazardType] = useState('pothole');
   const [description, setDescription] = useState('');
+  const user = useAuth();
+
+  function handleAuth(auth: Auth) {
+    saveAuth(auth);
+    setMessage(`Logged in as ${auth.displayName}. You can report hazards now.`);
+  }
+
+  function logout() {
+    clearAuth();
+    report.current.active = false;
+    setReporting(false);
+    setMessage('Logged out.');
+  }
 
   function toggleReporting() {
+    if (!getAuth()) {
+      setMessage('Log in to report a hazard.');
+      return;
+    }
     const next = !report.current.active;
     report.current.active = next;
     setReporting(next);
@@ -177,14 +127,19 @@ export default function RouteMap() {
       }
 
       async function submitHazard(lat: number, lon: number) {
+        const token = getAuth()?.token;
+        if (!token) {
+          report.current.active = false;
+          setReporting(false);
+          setMessage('Log in to report a hazard.');
+          return;
+        }
         setMessage('Saving the report...');
         try {
-          const hazard = await postHazard({
-            lat,
-            lon,
-            type: report.current.type,
-            description: report.current.description,
-          });
+          const hazard = await postHazard(
+            { lat, lon, type: report.current.type, description: report.current.description },
+            token,
+          );
           addHazardMarker(hazard);
           report.current.active = false;
           report.current.description = '';
@@ -192,6 +147,11 @@ export default function RouteMap() {
           setDescription('');
           setMessage('Hazard reported. Thank you!');
         } catch (error) {
+          if (error instanceof UnauthorizedError) {
+            clearAuth();
+            report.current.active = false;
+            setReporting(false);
+          }
           setMessage(error instanceof Error ? error.message : 'Could not save the report');
         }
       }
@@ -279,6 +239,8 @@ export default function RouteMap() {
           fontFamily: 'sans-serif',
           fontSize: 14,
           maxWidth: 280,
+          maxHeight: 'calc(100% - 40px)',
+          overflowY: 'auto',
         }}
       >
         <div>{message}</div>
@@ -295,23 +257,31 @@ export default function RouteMap() {
             </div>
           </div>
         )}
-        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <select value={hazardType} onChange={(e) => changeType(e.target.value)}>
-            {Object.entries(HAZARD_TYPES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            maxLength={300}
-            placeholder="Description (optional)"
-            value={description}
-            onChange={(e) => changeDescription(e.target.value)}
-          />
-          <button onClick={toggleReporting}>{reporting ? 'Cancel' : 'Report a hazard'}</button>
-        </div>
+        {user ? (
+          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div>
+              Logged in as <strong>{user.displayName}</strong>{' '}
+              <button onClick={logout}>Log out</button>
+            </div>
+            <select value={hazardType} onChange={(e) => changeType(e.target.value)}>
+              {Object.entries(HAZARD_TYPES).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              maxLength={300}
+              placeholder="Description (optional)"
+              value={description}
+              onChange={(e) => changeDescription(e.target.value)}
+            />
+            <button onClick={toggleReporting}>{reporting ? 'Cancel' : 'Report a hazard'}</button>
+          </div>
+        ) : (
+          <AuthForm onAuth={handleAuth} />
+        )}
       </div>
     </div>
   );
