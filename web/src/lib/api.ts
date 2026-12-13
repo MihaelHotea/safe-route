@@ -18,6 +18,7 @@ export type RouteResult = {
   settled: number;
   hazardsPassed: number;
   coordinates: [number, number][];
+  climbMeters: number | null;
 };
 
 export type Hazard = {

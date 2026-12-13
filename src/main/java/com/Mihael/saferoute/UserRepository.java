@@ -23,7 +23,7 @@ public class UserRepository {
     public User create(String email,String displayName,String passwordHash)
     {
         return jdbc.queryForObject(
-                "INSERT INTO users (email, display_name, password_hash VALUES (?, ?, ?) RETURNING " + COLUMNS,
+                "INSERT INTO users (email, display_name, password_hash) VALUES (?, ?, ?) RETURNING " + COLUMNS,
                 this::map,email,displayName,passwordHash);
 
     }

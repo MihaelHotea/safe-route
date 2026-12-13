@@ -17,7 +17,8 @@ public class HazardController {
 
     private static final Set<String> TYPES = Set.of(
             "pothole", "blocked_lane", "construction", "dangerous_crossing", "broken_glass", "other");
-
+    private static final int MAX_REPORTS_PER_DAY = 20;
+    private static final double DUPLICATE_RADIUS_METERS = 25;
     public record HazardRequest(Double lat, Double lon, String type, String description) {
     }
 
@@ -55,6 +56,14 @@ public class HazardController {
         }
 
         long userId = Long.parseLong(jwt.getSubject());
+        if (repository.countByUserSince(userId, 24) >= MAX_REPORTS_PER_DAY) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "You can report at most " + MAX_REPORTS_PER_DAY + " hazards per day");
+        }
+        if (repository.existsActiveNearby(request.type(), request.lat(), request.lon(), DUPLICATE_RADIUS_METERS)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This hazard was already reported nearby");
+        }
+
         HazardRepository.Hazard saved =
                 repository.create(request.type(), description, request.lat(), request.lon(), 30, userId);
         refresher.refresh();

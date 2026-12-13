@@ -44,5 +44,18 @@ public class HazardRepository {
                 rs.getTimestamp("expires_at").toInstant());
 
     }
+    public long countByUserSince(long userId, int hours) {
+        Long count = jdbc.queryForObject(
+                "SELECT count(*) FROM hazards WHERE user_id = ? AND created_at > now() - (? * interval '1 hour')",
+                Long.class, userId, hours);
+        return count == null ? 0 : count;
+    }
 
+    public boolean existsActiveNearby(String type, double lat, double lon, double meters) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM hazards WHERE type = ? AND expires_at > now() "
+                        + "AND ST_DWithin(location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?))",
+                Boolean.class, type, lon, lat, meters);
+        return Boolean.TRUE.equals(exists);
+    }
 }

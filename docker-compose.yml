@@ -10,6 +10,39 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saferoute -d saferoute"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SAFEROUTE_ELEVATION_PATH: data/elevation
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saferoute
+      SPRING_DATASOURCE_USERNAME: saferoute
+      SPRING_DATASOURCE_PASSWORD: saferoute
+      SAFEROUTE_DATA_PATH: data/${SAFEROUTE_DATA_FILE:-sample.osm}
+      SAFEROUTE_JWT_SECRET: ${SAFEROUTE_JWT_SECRET:-dev-only-secret-change-me-before-deploying}
+
+    volumes:
+      - ${SAFEROUTE_DATA_DIR:-./data}:/app/data:ro
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
 
 volumes:
   pgdata:

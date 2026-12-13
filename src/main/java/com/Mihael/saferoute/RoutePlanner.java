@@ -12,8 +12,9 @@ public class RoutePlanner {
     public record HazardPoint(double lat, double lon, String type) {
     }
 
+    /** climbMeters is the total uphill along the route, or null when there is no elevation data. */
     public record Result(String profile, double meters, double cost, int settled, int hazardsPassed,
-                         List<double[]> coordinates) {
+                         List<double[]> coordinates, Double climbMeters) {
     }
 
     private final Graph graph;
@@ -65,13 +66,23 @@ public class RoutePlanner {
 
         List<double[]> coordinates = new ArrayList<>();
         int hazardsPassed = 0;
+        double climb = 0;
+        int previous = -1;
         for (int node : route.nodes()) {
             coordinates.add(new double[]{graph.lon(node), graph.lat(node)});
             if (costs != null && costs[node] > 0) {
                 hazardsPassed++;
             }
+            if (previous >= 0) {
+                double rise = graph.elevation(node) - graph.elevation(previous);
+                if (!Double.isNaN(rise) && rise > 0) {
+                    climb += rise;
+                }
+            }
+            previous = node;
         }
+        Double climbMeters = Double.isNaN(graph.elevation(start)) ? null : climb;
         return new Result(profile.name().toLowerCase(), route.meters(), route.cost(), route.settled(),
-                hazardsPassed, coordinates);
+                hazardsPassed, coordinates, climbMeters);
     }
 }
